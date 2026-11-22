@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <!-- Viewport com suporte a Safe Area do iPhone (notch e barra inferior) e previne auto-zoom do Safari -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Cobranças & Planos</title>
+  
+  <!-- PWA & Mobile Meta Tags -->
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/icons/favicon.png">
+
+  <!-- Apple / iOS Specific PWA Settings -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Cobranças">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="/socket.io/socket.io.js"></script>
+
+  <style>
+    /* Estilos nativos de App iOS */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    input, textarea, select {
+      user-select: text;
+      -webkit-user-select: text;
+      font-size: 16px !important; /* Previne auto-zoom no iPhone Safari ao focar */
+    }
+    .safe-top {
+      padding-top: max(12px, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+    .content-safe-bottom {
+      padding-bottom: calc(85px + env(safe-area-inset-bottom, 0px));
+    }
+    .wa-bubble {
+      background-color: #d9fdd3;
+      border-radius: 14px 14px 2px 14px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    /* Suave efeito de clique nativo */
+    .btn-active:active {
+      transform: scale(0.96);
+      opacity: 0.9;
+    }
+    /* Estilo de Bottom Sheet do iOS */
+    .sheet-modal {
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+    }
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      background-color: #cbd5e1;
+      border-radius: 9999px;
+      margin: 8px auto 12px auto;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-full flex flex-col overflow-x-hidden antialiased">
+
+  <!-- ================= TOP APP BAR (iOS Navigation Bar) ================= -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 safe-top">
+    <div class="px-4 py-3 flex items-center justify-between max-w-5xl mx-auto">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-sm shadow-emerald-200">
+          <i class="fa-solid fa-receipt text-sm"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold text-slate-900 leading-tight">Cobranças & Planos</h1>
+          <p id="topSubTitle" class="text-[11px] text-slate-500 font-medium">Automação WhatsApp</p>
+        </div>
+      </div>
+
+      <!-- STATUS WHATSAPP PILL & NOVO PLANO -->
+      <div class="flex items-center space-x-2">
+        <button onclick="switchTab('whatsapp')" id="waStatusPill" class="btn-active flex items-center space-x-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border border-slate-200 bg-slate-50 text-slate-700">
+          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="waStatusText">WhatsApp</span>
+        </button>
+
+        <button onclick="openNewChargeModal()" class="btn-active w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-200">
+          <i class="fa-solid fa-plus text-sm"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN SCROLLABLE CONTENT ================= -->
+  <main class="flex-1 overflow-y-auto px-4 py-4 max-w-5xl mx-auto w-full content-safe-bottom space-y-4">
+
+    <!-- ================= TAB: DASHBOARD (INÍCIO) ================= -->
+    <div id="tabContent-dashboard" class="space-y-4">
+      
+      <!-- ALERTA WHATSAPP DESCONECTADO (SE HOUVER) -->
+      <div id="dashboardWaAlert" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center space-x-2.5">
+          <i class="fa-brands fa-whatsapp text-2xl text-amber-600"></i>
+          <div>
+            <h4 class="font-bold text-xs text-amber-900">WhatsApp Desconectado</h4>
+            <p class="text-[11px] text-amber-700 leading-tight">Conecte para disparar ativações e cobranças.</p>
+          </div>
+        </div>
+        <button onclick="switchTab('whatsapp')" class="btn-active px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-xl shrink-0">
+          Conectar
+        </button>
+      </div>
+
+      <!-- CARDS DE MÉTRICAS (GRID 2x2 PARA CELULAR) -->
+      <div class="grid grid-cols-2 gap-3">
+        <!-- Pendentes -->
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Na Fila</span>
+            <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xs">
+              <i class="fa-regular fa-clock"></i>
+            </div>
+          </div>
+          <div class="mt-2">
+            <h3 id="statPending" class="text-2xl font-black text-amber-600">0</h3>
+            <p class="text-[10px] text-slate-400">Aguardando vencimento</p>
+          </div>
+        </div>
+
+        <!-- Enviadas -->
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Enviadas</span>
+            <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-check"></i>
+            </div>
+          </div>
+          <div class="mt-2">
+            <h3 id="statSent" class="text-2xl font-black text-emerald-600">0</h3>
+            <p class="text-[10px] text-slate-400">Cobranças enviadas</p>
+          </div>
+        </div>
+
+        <!-- Clientes -->
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Clientes</span>
+            <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-users"></i>
+            </div>
+          </div>
+          <div class="mt-2">
+            <h3 id="statClients" class="text-2xl font-black text-indigo-600">0</h3>
+            <p class="text-[10px] text-slate-400">Cadastrados</p>
+          </div>
+        </div>
+
+        <!-- Falhas -->
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Falhas</span>
+            <div class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+          </div>
+          <div class="mt-2">
+            <h3 id="statFailed" class="text-2xl font-black text-rose-600">0</h3>
+            <p class="text-[10px] text-slate-400">Erros de envio</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTÃO DE AÇÃO RÁPIDA -->
+      <button onclick="openNewChargeModal()" class="btn-active w-full bg-emerald-600 text-white font-bold py-3.5 px-4 rounded-2xl shadow-md shadow-emerald-200 flex items-center justify-center space-x-2 text-sm">
+        <i class="fa-solid fa-rocket"></i>
+        <span>Ativar Novo Plano para Cliente</span>
+      </button>
+
+      <!-- PRÓXIMOS VENCIMENTOS (CARDS NO CELULAR) -->
+      <div class="space-y-3 pt-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center space-x-2">
+            <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i>
+            <span>Próximos Vencimentos</span>
+          </h3>
+          <button onclick="switchTab('charges')" class="text-xs font-bold text-emerald-600">Ver Todos</button>
+        </div>
+
+        <div id="dashboardRecentChargesList" class="space-y-3">
+          <div class="text-center py-8 text-xs text-slate-400">Carregando planos...</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ================= TAB: PLANOS & VENCIMENTOS ================= -->
+    <div id="tabContent-charges" class="hidden space-y-3">
+      
+      <!-- BARRA DE BUSCA -->
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-xs"></i>
+        <input type="text" id="chargesSearchInput" oninput="renderChargesTable()" placeholder="Buscar por cliente ou plano..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm focus:outline-none focus:border-emerald-500 shadow-sm">
+      </div>
+
+      <!-- FILTROS RÁPIDOS EM CHIPS HORIZONTAIS -->
+      <div class="flex space-x-2 overflow-x-auto pb-1 scrollbar-none">
+        <button onclick="filterCharges('all')" id="filterBtn-all" class="charge-filter-btn btn-active px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white whitespace-nowrap shadow-sm">Todos</button>
+        <button onclick="filterCharges('agendada')" id="filterBtn-agendada" class="charge-filter-btn btn-active px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Agendadas</button>
+        <button onclick="filterCharges('enviada')" id="filterBtn-enviada" class="charge-filter-btn btn-active px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Enviadas</button>
+        <button onclick="filterCharges('falha')" id="filterBtn-falha" class="charge-filter-btn btn-active px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Falhas</button>
+      </div>
+
+      <!-- LISTA DE CARDS DE PLANOS (100% RESPONSIVO PARA IPHONE) -->
+      <div id="chargesCardsContainer" class="space-y-3">
+        <!-- Renderizado dinamicamente pelo JavaScript -->
+      </div>
+    </div>
+
+    <!-- ================= TAB: CLIENTES ================= -->
+    <div id="tabContent-clients" class="hidden space-y-3">
+      <div class="flex items-center space-x-2">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-xs"></i>
+          <input type="text" id="clientsSearchInput" oninput="renderClientsTable()" placeholder="Buscar cliente..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm focus:outline-none focus:border-indigo-500 shadow-sm">
+        </div>
+        <button onclick="openNewClientModal()" class="btn-active px-3.5 py-2.5 bg-indigo-600 text-white rounded-2xl text-xs font-bold shadow-md shadow-indigo-200 flex items-center space-x-1 shrink-0">
+          <i class="fa-solid fa-user-plus text-xs"></i>
+          <span>Novo</span>
+        </button>
+      </div>
+
+      <!-- LISTA DE CARDS DE CLIENTES -->
+      <div id="clientsCardsContainer" class="space-y-3">
+        <!-- Renderizado dinamicamente -->
+      </div>
+    </div>
+
+    <!-- ================= TAB: CONEXÃO WHATSAPP ================= -->
+    <div id="tabContent-whatsapp" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl border border-slate-200 p-5 text-center space-y-4 shadow-sm">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-3xl mx-auto">
+          <i class="fa-brands fa-whatsapp"></i>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Conexão do WhatsApp</h2>
+          <p class="text-xs text-slate-500">Conecte o número que enviará as mensagens automáticas</p>
+        </div>
+
+        <!-- STATUS BOX -->
+        <div id="waStatusBox" class="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+          <div class="flex items-center justify-center space-x-2">
+            <span id="waStatusIndicator" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+            <span id="waStatusDescription" class="text-xs font-bold text-slate-700">Carregando status...</span>
+          </div>
+          <div id="waUserDetail" class="text-[11px] text-slate-500 mt-1 hidden"></div>
+        </div>
+
+        <!-- CONTAINER QR CODE -->
+        <div id="qrCodeContainer" class="p-4 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center">
+          <div id="qrPlaceholder" class="py-8 text-center text-slate-400 text-xs">
+            <i class="fa-solid fa-spinner fa-spin text-2xl text-emerald-600 mb-2"></i>
+            <p>Carregando QR Code...</p>
+          </div>
+        </div>
+
+        <!-- BOTÕES -->
+        <div class="flex items-center justify-center gap-2 pt-1">
+          <button onclick="reconnectWhatsApp()" class="btn-active px-4 py-2 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl bg-white shadow-sm">
+            <i class="fa-solid fa-rotate mr-1"></i> Recarregar
+          </button>
+          <button onclick="disconnectWhatsApp()" id="btnDisconnectWa" class="btn-active hidden px-4 py-2 bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl">
+            <i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Desconectar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB: CONFIGURAÇÕES & MENSAGENS ================= -->
+    <div id="tabContent-settings" class="hidden space-y-4">
+      <form id="settingsForm" onsubmit="saveSettings(event)" class="space-y-4">
+        
+        <!-- CARD EMPRESA & PIX -->
+        <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-xs font-bold text-slate-700 uppercase flex items-center space-x-2">
+            <i class="fa-solid fa-building text-emerald-600"></i>
+            <span>Dados da Empresa & PIX</span>
+          </h3>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Nome da Empresa / Servidor</label>
+            <input type="text" id="settingCompanyName" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white" placeholder="Ex: Minha Empresa ou IPTV VIP">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tipo de Chave PIX</label>
+              <select id="settingPixType" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+                <option value="aleatoria">Chave Aleatória (EVP)</option>
+                <option value="cpf">CPF</option>
+                <option value="cnpj">CNPJ</option>
+                <option value="email">E-mail</option>
+                <option value="telefone">Telefone</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Chave PIX</label>
+              <input type="text" id="settingPixKey" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white" placeholder="Cole sua chave PIX">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Nome do Titular da Conta PIX</label>
+            <input type="text" id="settingPixOwner" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white" placeholder="Ex: Bruno Silva">
+          </div>
+        </div>
+
+        <!-- CARD MENSAGEM DE ATIVAÇÃO -->
+        <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-xs font-bold text-slate-700 uppercase flex items-center space-x-2">
+            <i class="fa-solid fa-rocket text-indigo-600"></i>
+            <span>1. Mensagem de Ativação (No Cadastro)</span>
+          </h3>
+
+          <div class="flex items-center space-x-2 p-2.5 bg-indigo-50/60 rounded-xl border border-indigo-100">
+            <input type="checkbox" id="settingSendActivationDefault" class="w-4 h-4 text-indigo-600 rounded">
+            <label for="settingSendActivationDefault" class="text-xs font-semibold text-slate-700">Enviar ativação automaticamente ao cadastrar</label>
+          </div>
+
+          <textarea id="settingActivationTemplate" rows="4" required class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"></textarea>
+          
+          <div class="flex flex-wrap gap-1 text-[11px]">
+            <button type="button" onclick="insertVariableActivation('{nome}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{nome}</button>
+            <button type="button" onclick="insertVariableActivation('{produto}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{produto}</button>
+            <button type="button" onclick="insertVariableActivation('{data_ativacao}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{data_ativacao}</button>
+            <button type="button" onclick="insertVariableActivation('{data_vencimento}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{data_vencimento}</button>
+          </div>
+        </div>
+
+        <!-- CARD MENSAGEM DE RENOVAÇÃO -->
+        <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-xs font-bold text-slate-700 uppercase flex items-center space-x-2">
+            <i class="fa-solid fa-arrows-rotate text-emerald-600"></i>
+            <span>2. Confirmação de Renovação</span>
+          </h3>
+          <textarea id="settingRenewalTemplate" rows="4" required class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"></textarea>
+          <div class="flex flex-wrap gap-1 text-[11px]">
+            <button type="button" onclick="insertVariableRenewal('{nome}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{nome}</button>
+            <button type="button" onclick="insertVariableRenewal('{produto}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{produto}</button>
+            <button type="button" onclick="insertVariableRenewal('{data_vencimento}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{data_vencimento}</button>
+            <button type="button" onclick="insertVariableRenewal('{valor}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{valor}</button>
+          </div>
+        </div>
+
+        <!-- CARD COBRANÇA NO VENCIMENTO -->
+        <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-xs font-bold text-slate-700 uppercase flex items-center space-x-2">
+            <i class="fa-solid fa-clock-rotate-left text-amber-600"></i>
+            <span>3. Cobrança de Vencimento</span>
+          </h3>
+          <textarea id="settingDefaultTemplate" rows="4" required class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"></textarea>
+          <div class="flex flex-wrap gap-1 text-[11px]">
+            <button type="button" onclick="insertVariable('{nome}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{nome}</button>
+            <button type="button" onclick="insertVariable('{produto}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{produto}</button>
+            <button type="button" onclick="insertVariable('{valor}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{valor}</button>
+            <button type="button" onclick="insertVariable('{chave_pix}')" class="px-2 py-0.5 bg-slate-100 rounded text-slate-700">{chave_pix}</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-active w-full bg-emerald-600 text-white font-bold py-3.5 rounded-2xl shadow-md text-sm">
+          Salvar Todas as Configurações
+        </button>
+      </form>
+    </div>
+
+  </main>
+
+  <!-- ================= BOTTOM TAB BAR (iOS NATIVE TABBAR) ================= -->
+  <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-lg border-t border-slate-200/90 z-40 safe-bottom">
+    <div class="max-w-md mx-auto grid grid-cols-5 h-14">
+      
+      <!-- Início -->
+      <button onclick="switchTab('dashboard')" id="tabBtn-dashboard" class="btn-active flex flex-col items-center justify-center text-emerald-600 transition-colors">
+        <i class="fa-solid fa-house text-lg"></i>
+        <span class="text-[10px] font-bold mt-1">Início</span>
+      </button>
+
+      <!-- Planos -->
+      <button onclick="switchTab('charges')" id="tabBtn-charges" class="btn-active flex flex-col items-center justify-center text-slate-400 transition-colors">
+        <i class="fa-solid fa-list-check text-lg"></i>
+        <span class="text-[10px] font-bold mt-1">Planos</span>
+      </button>
+
+      <!-- Clientes -->
+      <button onclick="switchTab('clients')" id="tabBtn-clients" class="btn-active flex flex-col items-center justify-center text-slate-400 transition-colors">
+        <i class="fa-solid fa-users text-lg"></i>
+        <span class="text-[10px] font-bold mt-1">Clientes</span>
+      </button>
+
+      <!-- WhatsApp -->
+      <button onclick="switchTab('whatsapp')" id="tabBtn-whatsapp" class="btn-active flex flex-col items-center justify-center text-slate-400 transition-colors">
+        <i class="fa-brands fa-whatsapp text-lg"></i>
+        <span class="text-[10px] font-bold mt-1">Conexão</span>
+      </button>
+
+      <!-- Ajustes -->
+      <button onclick="switchTab('settings')" id="tabBtn-settings" class="btn-active flex flex-col items-center justify-center text-slate-400 transition-colors">
+        <i class="fa-solid fa-gear text-lg"></i>
+        <span class="text-[10px] font-bold mt-1">Ajustes</span>
+      </button>
+
+    </div>
+  </nav>
+
+  <!-- ================= MODAL BOTTOM SHEET: NOVO PLANO ================= -->
+  <div id="modalNewCharge" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
+    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+      <div class="sheet-handle"></div>
+      
+      <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+          <i class="fa-solid fa-rocket text-emerald-600"></i>
+          <span>Ativar Novo Plano</span>
+        </h3>
+        <button onclick="closeNewChargeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <form id="newChargeForm" onsubmit="submitNewCharge(event)" class="p-5 overflow-y-auto space-y-4">
+        
+        <!-- Cliente -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Cliente Existente</label>
+          <select id="chargeClientSelect" onchange="onSelectExistingClient(this.value)" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+            <option value="">-- Ou cadastre um novo cliente abaixo --</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nome do Cliente *</label>
+            <input type="text" id="chargeClientName" required placeholder="Ex: Amanda Silva" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">WhatsApp com DDD *</label>
+            <input type="tel" id="chargeClientPhone" required placeholder="Ex: 64993186692" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+          </div>
+        </div>
+
+        <!-- Produto / Plano e Valor -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nome do Plano *</label>
+            <input type="text" id="chargeProduct" required placeholder="Ex: Plano IPTV Mensal" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Valor (R$) *</label>
+            <input type="number" step="0.01" min="0.01" id="chargeAmount" required placeholder="35.00" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+          </div>
+        </div>
+
+        <!-- Datas -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Data de Ativação *</label>
+            <input type="date" id="chargeActivationDate" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-bold text-slate-700 uppercase">Vencimento *</label>
+              <div class="space-x-1">
+                <button type="button" onclick="setQuickDueDate(30)" class="px-2 py-0.5 bg-slate-100 rounded text-[11px] font-bold text-slate-700">+30d</button>
+                <button type="button" onclick="setQuickDueDate(15)" class="px-2 py-0.5 bg-slate-100 rounded text-[11px] font-bold text-slate-700">+15d</button>
+              </div>
+            </div>
+            <input type="date" id="chargeScheduledDate" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Horário Cobrança no Vencimento</label>
+          <input type="time" id="chargeScheduledTime" required value="09:00" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+        </div>
+
+        <div class="p-3 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center space-x-2.5">
+          <input type="checkbox" id="chargeSendActivation" checked class="w-4 h-4 text-emerald-600 rounded">
+          <label for="chargeSendActivation" class="text-xs font-bold text-emerald-950">Enviar ativação e boas-vindas no WhatsApp agora</label>
+        </div>
+
+        <!-- Alternador de Prévia -->
+        <div class="space-y-2">
+          <div class="flex space-x-2 border-b border-slate-100 pb-1">
+            <button type="button" onclick="switchPreviewMode('activation')" id="btnPreviewActivation" class="text-xs font-bold px-3 py-1 rounded-lg bg-indigo-600 text-white">Prévia Ativação</button>
+            <button type="button" onclick="switchPreviewMode('due')" id="btnPreviewDue" class="text-xs font-bold px-3 py-1 rounded-lg bg-slate-100 text-slate-600">Prévia Cobrança</button>
+          </div>
+          <div class="bg-slate-100 p-3 rounded-2xl flex justify-end">
+            <div class="wa-bubble p-2.5 text-xs text-slate-800 whitespace-pre-wrap font-sans w-full" id="chargePreviewBubble"></div>
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="btn-active w-full bg-emerald-600 text-white font-bold py-3.5 rounded-2xl shadow-md text-sm">
+            Confirmar e Ativar Plano
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL BOTTOM SHEET: RENOVAÇÃO ================= -->
+  <div id="modalRenewCharge" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
+    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+      <div class="sheet-handle"></div>
+
+      <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+          <i class="fa-solid fa-arrows-rotate text-emerald-600"></i>
+          <span>Renovar Plano</span>
+        </h3>
+        <button onclick="closeRenewModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <form id="renewChargeForm" onsubmit="submitRenewCharge(event)" class="p-5 overflow-y-auto space-y-4">
+        <input type="hidden" id="renewChargeId">
+
+        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 text-xs space-y-1">
+          <p><strong>Cliente:</strong> <span id="renewClientName" class="text-slate-900 font-bold"></span></p>
+          <p><strong>Plano:</strong> <span id="renewProductName" class="text-emerald-700 font-bold"></span></p>
+          <p><strong>Vencimento Anterior:</strong> <span id="renewPreviousDueDate" class="text-slate-500"></span></p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-bold text-slate-700 uppercase">Novo Vencimento *</label>
+            <div class="space-x-1">
+              <button type="button" onclick="setQuickRenewDate(30)" class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[11px] font-bold">+30d</button>
+              <button type="button" onclick="setQuickRenewDate(15)" class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[11px] font-bold">+15d</button>
+              <button type="button" onclick="setQuickRenewDate(365)" class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[11px] font-bold">+1 ano</button>
+            </div>
+          </div>
+          <input type="date" id="renewNewScheduledDate" required oninput="updateRenewPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Valor (R$) *</label>
+            <input type="number" step="0.01" min="0.01" id="renewAmount" required oninput="updateRenewPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Hora Envio</label>
+            <input type="time" id="renewScheduledTime" required value="09:00" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+          </div>
+        </div>
+
+        <div class="p-3 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center space-x-2.5">
+          <input type="checkbox" id="renewSendMessageCheckbox" checked class="w-4 h-4 text-emerald-600 rounded">
+          <label for="renewSendMessageCheckbox" class="text-xs font-bold text-emerald-950">Enviar aviso de renovação no WhatsApp agora</label>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Prévia enviada ao cliente:</label>
+          <div class="bg-slate-100 p-3 rounded-2xl flex justify-end">
+            <div class="wa-bubble p-2.5 text-xs text-slate-800 whitespace-pre-wrap font-sans w-full" id="renewMessagePreviewBubble"></div>
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" class="btn-active w-full bg-emerald-600 text-white font-bold py-3.5 rounded-2xl shadow-md text-sm">
+            Confirmar e Enviar Renovação
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL BOTTOM SHEET: NOVO CLIENTE ================= -->
+  <div id="modalNewClient" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
+    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+      <div class="sheet-handle"></div>
+
+      <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+          <i class="fa-solid fa-user-plus text-indigo-600"></i>
+          <span>Novo Cliente</span>
+        </h3>
+        <button onclick="closeNewClientModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <form id="newClientForm" onsubmit="submitNewClient(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nome Completo *</label>
+          <input type="text" id="clientNameInput" required placeholder="Ex: Amanda Silva" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Telefone WhatsApp *</label>
+          <input type="tel" id="clientPhoneInput" required placeholder="Ex: 64993186692" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Observações (opcional)</label>
+          <textarea id="clientNotesInput" rows="2" placeholder="Notas sobre o cliente..." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:bg-white"></textarea>
+        </div>
+        <button type="submit" class="btn-active w-full bg-indigo-600 text-white font-bold py-3.5 rounded-2xl shadow-md text-sm">
+          Salvar Cliente
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL BOTTOM SHEET: DETALHES DAS MENSAGENS ================= -->
+  <div id="modalViewMessage" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
+    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+      <div class="sheet-handle"></div>
+
+      <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+          <i class="fa-brands fa-whatsapp text-emerald-600"></i>
+          <span>Mensagens do Plano</span>
+        </h3>
+        <button onclick="closeViewMessageModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="text-xs text-slate-500 space-y-0.5">
+          <p><strong>Cliente:</strong> <span id="viewMsgClient" class="text-slate-900 font-bold"></span> (<span id="viewMsgPhone"></span>)</p>
+          <p><strong>Status:</strong> <span id="viewMsgStatus"></span></p>
+          <p id="viewMsgErrorRow" class="text-rose-600 hidden"><strong>Erro:</strong> <span id="viewMsgError"></span></p>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold text-slate-500 uppercase mb-1">1. Mensagem de Ativação:</p>
+          <div class="bg-slate-100 p-3 rounded-2xl flex justify-end">
+            <div class="wa-bubble p-2.5 text-xs text-slate-800 whitespace-pre-wrap font-sans w-full" id="viewActivationMsgText"></div>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold text-slate-500 uppercase mb-1">2. Mensagem de Cobrança:</p>
+          <div class="bg-slate-100 p-3 rounded-2xl flex justify-end">
+            <div class="wa-bubble p-2.5 text-xs text-slate-800 whitespace-pre-wrap font-sans w-full" id="viewMsgText"></div>
+          </div>
+        </div>
+
+        <button onclick="closeViewMessageModal()" class="btn-active w-full bg-slate-900 text-white font-bold py-3 rounded-2xl text-xs">
+          Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastNotification" class="fixed top-5 left-1/2 -translate-x-1/2 w-[90%] max-w-sm bg-slate-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-2xl text-xs font-semibold z-50 hidden flex items-center space-x-3 transition-all border border-slate-700">
+    <span id="toastIcon"><i class="fa-solid fa-circle-check text-emerald-400"></i></span>
+    <span id="toastMessage" class="flex-1">Operação realizada com sucesso!</span>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

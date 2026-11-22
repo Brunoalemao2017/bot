@@ -1,0 +1,57 @@
+{
+  "clients": [
+    {
+      "id": "afc3195c-abb1-454f-9615-2cb84962ba82",
+      "name": "amanda",
+      "phone": "64993186692",
+      "email": "",
+      "notes": "Cadastrado ao ativar: Plano Iptv",
+      "createdAt": "2026-11-22T17:13:37.171Z"
+    }
+  ],
+  "charges": [
+    {
+      "id": "90b301b9-32c0-439d-ad5f-f327b4d25a36",
+      "clientId": "afc3195c-abb1-454f-9615-2cb84962ba82",
+      "clientName": "amanda",
+      "clientPhone": "64993186692",
+      "product": "Plano Iptv",
+      "amount": 25,
+      "activationDate": "2026-11-22",
+      "scheduledDate": "2026-12-22",
+      "scheduledTime": "14:15",
+      "scheduledAt": "2026-12-22T17:15:00.000Z",
+      "activationMessage": "Olá, *amanda*! 👋 Seja muito bem-vindo(a) à *Fabrica 64*!\n\nSeu *Plano Iptv* foi ativo com sucesso! 🚀\n\n📅 *Data de ativação:* 22/11/2026\n🗓️ *Data de vencimento:* 22/11/2026\n\nQualquer dúvida ou suporte, estamos à disposição por aqui. Tenha uma excelente experiência! 😊",
+      "activationSent": true,
+      "activationError": null,
+      "activationSentAt": "2026-11-22T17:13:37.996Z",
+      "message": "Olá, *amanda*! Tudo bem?\n\nPassando para lembrar sobre o pagamento referente a *Plano Iptv*, no valor de *R$ 25,00* com data de *22/12/2026*.\n\n🔑 *Chave PIX:* 04052225139\n👤 *Titular:* Bruno antonio\n\nAssim que efetuar o pagamento, por favor envie o comprovante por aqui. Caso já tenha pago, por favor desconsidere!\n\nMuito obrigado! 😊",
+      "status": "agendada",
+      "sentAt": null,
+      "error": null,
+      "createdAt": "2026-11-22T17:13:37.996Z",
+      "previousDueDate": "2026-11-22",
+      "lastRenewedAt": "2026-11-22T17:20:52.235Z",
+      "renewals": [
+        {
+          "renewedAt": "2026-11-22T17:20:52.236Z",
+          "previousDueDate": "2026-11-22",
+          "newDueDate": "2026-12-22",
+          "amount": 25,
+          "messageSent": true,
+          "messageError": null
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "companyName": "Fabrica 064",
+    "pixType": "cpf",
+    "pixKey": "04052225139",
+    "pixOwner": "Bruno antonio",
+    "defaultTemplate": "Olá, *{nome}*! Tudo bem?\n\nPassando para lembrar sobre o pagamento referente a *{produto}*, no valor de *R$ {valor}* com data de *{data}*.\n\n🔑 *Chave PIX:* {chave_pix}\n👤 *Titular:* {titular_pix}\n\nAssim que efetuar o pagamento, por favor envie o comprovante por aqui. Caso já tenha pago, por favor desconsidere!\n\nMuito obrigado! 😊",
+    "activationTemplate": "Olá, *{nome}*! 👋 Seja muito bem-vindo(a) à *{empresa}*!\n\nSeu *{produto}* foi ativo com sucesso! 🚀\n\n📅 *Data de ativação:* {data_ativacao}\n🗓️ *Data de vencimento:* {data_vencimento}\n\nQualquer dúvida ou suporte, estamos à disposição por aqui. Tenha uma excelente experiência! 😊",
+    "sendActivationDefault": true,
+    "renewalTemplate": "Olá, *{nome}*! ✅ Pagamento confirmado com sucesso!\n\nSeu *{produto}* foi *RENOVADO* com sucesso! 🚀\n\n🗓️ *Novo vencimento:* {data_vencimento}\n💰 *Valor:* R$ {valor}\n\nMuito obrigado pela confiança e preferência! Qualquer dúvida, estamos sempre à disposição por aqui. Bom uso! 😊"
+  }
+}

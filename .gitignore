@@ -1,0 +1,12 @@
+# Dependências
+node_modules/
+npm-debug.log*
+
+# Segurança: Sessão e chaves de autenticação do WhatsApp (CRÍTICO: nunca subir para o Git)
+auth_info_baileys/
+
+# Arquivos temporários e logs
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
