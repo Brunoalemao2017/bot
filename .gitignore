@@ -5,6 +5,9 @@ npm-debug.log*
 # Segurança: Sessão e chaves de autenticação do WhatsApp (CRÍTICO: nunca subir para o Git)
 auth_info_baileys/
 
+# Banco de dados local (clientes, cobranças e configurações não devem ser sobrescritos pelo Git)
+data/
+
 # Arquivos temporários e logs
 *.tmp
 *.log

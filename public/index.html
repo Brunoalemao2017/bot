@@ -405,6 +405,28 @@
           Salvar Todas as Configurações
         </button>
       </form>
+
+      <!-- CARD BACKUP & RESTAURAÇÃO -->
+      <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+        <h3 class="text-xs font-bold text-slate-700 uppercase flex items-center space-x-2">
+          <i class="fa-solid fa-database text-indigo-600"></i>
+          <span>Backup de Clientes & Planos</span>
+        </h3>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          Salve uma cópia de segurança antes de recriar ou migrar o servidor para nunca perder seus clientes.
+        </p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="downloadBackup()" class="btn-active py-2.5 px-3 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5">
+            <i class="fa-solid fa-download text-xs"></i>
+            <span>Baixar Backup</span>
+          </button>
+          <button type="button" onclick="triggerRestoreBackup()" class="btn-active py-2.5 px-3 bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5">
+            <i class="fa-solid fa-upload text-xs"></i>
+            <span>Restaurar</span>
+          </button>
+        </div>
+        <input type="file" id="restoreBackupInput" accept=".json,application/json" class="hidden" onchange="handleRestoreBackupFile(event)">
+      </div>
     </div>
 
   </main>

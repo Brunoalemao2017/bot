@@ -1180,3 +1180,43 @@ async function installPwa() {
 function closeInstallPwaModal() {
   document.getElementById('modalInstallPwa')?.classList.add('hidden');
 }
+
+// ================= BACKUP & RESTAURAÇÃO =================
+
+function downloadBackup() {
+  window.location.href = '/api/backup';
+}
+
+function triggerRestoreBackup() {
+  const input = document.getElementById('restoreBackupInput');
+  if (input) {
+    input.value = '';
+    input.click();
+  }
+}
+
+async function handleRestoreBackupFile(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (!confirm(`Restaurar backup com ${parsed.clients?.length || 0} cliente(s) e ${parsed.charges?.length || 0} plano(s)?`)) {
+      return;
+    }
+
+    const res = await fetch('/api/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(parsed)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Falha ao restaurar backup');
+
+    await refreshAllData(false);
+    showToast(`Backup restaurado (${data.clients} clientes, ${data.charges} planos)!`);
+  } catch (err) {
+    alert('Erro ao restaurar backup: ' + err.message);
+  }
+}

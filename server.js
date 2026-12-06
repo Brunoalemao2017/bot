@@ -570,6 +570,39 @@ app.post('/api/settings', (req, res) => {
   res.json(data.settings);
 });
 
+app.get('/api/backup', (req, res) => {
+  const data = db.get();
+  const filename = `backup-bot-cobranca-${new Date().toISOString().slice(0, 10)}.json`;
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.send(JSON.stringify(data, null, 2));
+});
+
+app.post('/api/restore', (req, res) => {
+  const incoming = req.body;
+  if (!incoming || !Array.isArray(incoming.clients) || !Array.isArray(incoming.charges)) {
+    return res.status(400).json({ error: 'Arquivo de backup inválido. Deve conter clients e charges.' });
+  }
+
+  const current = db.get();
+  const restored = {
+    clients: incoming.clients,
+    charges: incoming.charges,
+    settings: {
+      ...current.settings,
+      ...(incoming.settings || {})
+    }
+  };
+
+  db.save(restored);
+  io.emit('data_changed');
+  res.json({
+    success: true,
+    clients: restored.clients.length,
+    charges: restored.charges.length
+  });
+});
+
 app.post('/api/preview-renewal', (req, res) => {
   const { template, name, product, amount, dueDate } = req.body;
   const data = db.get();
