@@ -138,7 +138,7 @@ app.post('/api/whatsapp/disconnect', async (req, res) => {
 
 app.post('/api/whatsapp/reconnect', async (req, res) => {
   try {
-    await whatsapp.init();
+    await whatsapp.reconnect();
     res.json({ success: true, message: 'Tentando reconectar WhatsApp...' });
   } catch (err) {
     res.status(500).json({ error: err.message });

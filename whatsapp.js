@@ -2,7 +2,8 @@ const {
   default: makeWASocket,
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion
+  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion
 } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const QRCode = require('qrcode');
@@ -10,6 +11,7 @@ const path = require('path');
 const fs = require('fs');
 
 const AUTH_FOLDER = path.join(__dirname, 'auth_info_baileys');
+const FALLBACK_WA_VERSION = [2, 3000, 1057620564];
 
 class WhatsAppManager {
   constructor() {
@@ -18,6 +20,9 @@ class WhatsAppManager {
     this.qrCodeDataUrl = null;
     this.io = null;
     this.reconnectAttempts = 0;
+    this.reconnectTimer = null;
+    this.isInitializing = false;
+    this.connectionId = 0;
     this.connectedUser = null;
   }
 
@@ -43,33 +48,95 @@ class WhatsAppManager {
     };
   }
 
-  async init() {
+  clearReconnectTimer() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  cleanupSocket() {
+    if (this.sock) {
+      try {
+        this.sock.ev.removeAllListeners();
+        this.sock.end(undefined);
+      } catch (_) {}
+      this.sock = null;
+    }
+  }
+
+  async resolveWaVersion() {
     try {
+      const waWeb = await fetchLatestWaWebVersion({});
+      if (Array.isArray(waWeb?.version) && waWeb.version.length === 3 && waWeb.isLatest !== false) {
+        return waWeb.version;
+      }
+    } catch (err) {
+      console.warn('⚠️ Falha ao consultar versão do WhatsApp Web:', err.message);
+    }
+
+    try {
+      const baileys = await fetchLatestBaileysVersion();
+      if (Array.isArray(baileys?.version) && baileys.version.length === 3 && !baileys.error) {
+        return baileys.version;
+      }
+    } catch (err) {
+      console.warn('⚠️ Falha ao consultar versão do Baileys:', err.message);
+    }
+
+    return FALLBACK_WA_VERSION;
+  }
+
+  async reconnect() {
+    this.reconnectAttempts = 0;
+    return this.init();
+  }
+
+  async init() {
+    if (this.isInitializing) return;
+    this.isInitializing = true;
+    this.clearReconnectTimer();
+
+    const currentConnId = ++this.connectionId;
+
+    try {
+      this.cleanupSocket();
       this.status = 'connecting';
+      this.qrCodeDataUrl = null;
       this.broadcastStatus();
 
       const { state, saveCreds } = await useMultiFileAuthState(AUTH_FOLDER);
-      const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: [2, 3000, 1015901307] }));
+      const version = await this.resolveWaVersion();
+      console.log(`🔄 Conectando ao WhatsApp Web (versão ${version.join('.')})...`);
 
-      this.sock = makeWASocket({
+      if (currentConnId !== this.connectionId) return;
+
+      const sock = makeWASocket({
         version,
         logger: pino({ level: 'silent' }),
         auth: state,
-        printQRInTerminal: true,
         connectTimeoutMs: 60000,
         keepAliveIntervalMs: 25000,
         defaultQueryTimeoutMs: 60000
       });
 
-      this.sock.ev.on('creds.update', saveCreds);
+      this.sock = sock;
 
-      this.sock.ev.on('connection.update', async (update) => {
+      sock.ev.on('creds.update', async () => {
+        if (currentConnId !== this.connectionId) return;
+        await saveCreds();
+      });
+
+      sock.ev.on('connection.update', async (update) => {
+        if (currentConnId !== this.connectionId) return;
+
         const { connection, lastDisconnect, qr } = update;
 
         if (qr) {
           try {
             this.qrCodeDataUrl = await QRCode.toDataURL(qr, { margin: 2, scale: 7 });
             this.status = 'qr';
+            this.reconnectAttempts = 0;
             console.log('📌 Novo QR Code gerado para conexão WhatsApp!');
             this.broadcastStatus();
           } catch (err) {
@@ -79,36 +146,53 @@ class WhatsAppManager {
 
         if (connection === 'close') {
           const statusCode = lastDisconnect?.error?.output?.statusCode;
-          const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-          
+          const errorMessage = lastDisconnect?.error?.message || 'Conexão encerrada';
+
           this.status = 'disconnected';
           this.qrCodeDataUrl = null;
           this.connectedUser = null;
           this.broadcastStatus();
-          console.log(`⚠️ Conexão WhatsApp fechada. Código: ${statusCode}. Reconectar? ${shouldReconnect}`);
 
-          if (shouldReconnect) {
+          const shouldResetAuth =
+            statusCode === DisconnectReason.loggedOut ||
+            statusCode === DisconnectReason.badSession;
+          const wasReplaced = statusCode === DisconnectReason.connectionReplaced;
+
+          console.log(`⚠️ Conexão WhatsApp fechada. Código: ${statusCode} (${errorMessage}).`);
+
+          if (shouldResetAuth) {
+            console.log('🔒 Sessão inválida ou deslogada. Limpando credenciais para gerar novo QR Code...');
+            this.cleanAuth();
+            this.reconnectAttempts = 0;
+            this.clearReconnectTimer();
+            this.reconnectTimer = setTimeout(() => this.init(), 1500);
+          } else if (wasReplaced) {
+            console.log('ℹ️ Sessão substituída por outra conexão ativa. Clique em "Recarregar" no painel para assumir novamente.');
+          } else {
             const delay = Math.min(3000 * Math.pow(1.5, this.reconnectAttempts), 15000);
             this.reconnectAttempts++;
-            setTimeout(() => this.init(), delay);
-          } else {
-            console.log('🔒 Usuário deslogado do WhatsApp. Limpando credenciais...');
-            this.cleanAuth();
+            this.clearReconnectTimer();
+            this.reconnectTimer = setTimeout(() => this.init(), delay);
           }
         } else if (connection === 'open') {
           this.status = 'connected';
           this.qrCodeDataUrl = null;
           this.reconnectAttempts = 0;
-          this.connectedUser = this.sock.user || { name: 'WhatsApp Conectado' };
+          this.connectedUser = sock.user || { name: 'WhatsApp Conectado' };
           console.log('✅ WhatsApp CONECTADO com sucesso como:', this.connectedUser.name || this.connectedUser.id);
           this.broadcastStatus();
         }
       });
-
     } catch (error) {
       console.error('Falha ao inicializar WhatsApp:', error);
-      this.status = 'disconnected';
-      this.broadcastStatus();
+      if (currentConnId === this.connectionId) {
+        this.status = 'disconnected';
+        this.broadcastStatus();
+      }
+    } finally {
+      if (currentConnId === this.connectionId) {
+        this.isInitializing = false;
+      }
     }
   }
 
@@ -123,8 +207,13 @@ class WhatsAppManager {
   }
 
   async logout() {
+    this.clearReconnectTimer();
+    this.connectionId++;
+    this.isInitializing = false;
+
     try {
       if (this.sock) {
+        this.sock.ev.removeAllListeners();
         await this.sock.logout().catch(() => {});
         this.sock.end(undefined);
         this.sock = null;
@@ -133,12 +222,13 @@ class WhatsAppManager {
       console.error('Erro ao efetuar logout:', err);
     }
     this.cleanAuth();
+    this.reconnectAttempts = 0;
     this.status = 'disconnected';
     this.qrCodeDataUrl = null;
     this.connectedUser = null;
     this.broadcastStatus();
     // Reinicia para gerar novo QR Code
-    setTimeout(() => this.init(), 1000);
+    this.reconnectTimer = setTimeout(() => this.init(), 1000);
   }
 
   normalizeNumber(phone) {
