@@ -87,8 +87,14 @@
         </div>
       </div>
 
-      <!-- STATUS WHATSAPP PILL & NOVO PLANO -->
-      <div class="flex items-center space-x-2">
+      <!-- STATUS WHATSAPP PILL, INSTALAR APP & NOVO PLANO -->
+      <div class="flex items-center space-x-1.5">
+        <button onclick="installPwa()" id="btnInstallPwa" class="hidden btn-active flex items-center space-x-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700" title="Instalar Aplicativo">
+          <i class="fa-solid fa-download text-[10px]"></i>
+          <span class="hidden sm:inline">Instalar</span>
+          <span>App</span>
+        </button>
+
         <button onclick="switchTab('whatsapp')" id="waStatusPill" class="btn-active flex items-center space-x-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border border-slate-200 bg-slate-50 text-slate-700">
           <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
           <span id="waStatusText">WhatsApp</span>
@@ -658,6 +664,56 @@
 
         <button onclick="closeViewMessageModal()" class="btn-active w-full bg-slate-900 text-white font-bold py-3 rounded-2xl text-xs">
           Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL BOTTOM SHEET: INSTALAR APP (PWA) ================= -->
+  <div id="modalInstallPwa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
+    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+      <div class="sheet-handle"></div>
+
+      <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+          <i class="fa-solid fa-mobile-screen-button text-emerald-600"></i>
+          <span>Instalar como Aplicativo</span>
+        </h3>
+        <button onclick="closeInstallPwaModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs text-slate-700">
+        <div id="installPwaHintBox" class="p-3 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-900 font-medium leading-relaxed">
+          Adicione este painel na tela inicial do seu celular ou computador para abrir em tela cheia como um aplicativo.
+        </div>
+
+        <div class="space-y-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+          <p class="font-bold text-slate-900 flex items-center space-x-1.5">
+            <i class="fa-brands fa-apple text-sm"></i>
+            <span>No iPhone (Safari):</span>
+          </p>
+          <ol class="list-decimal list-inside space-y-1 text-slate-600">
+            <li>Abra este site pelo navegador <strong>Safari</strong>.</li>
+            <li>Toque no ícone de <strong>Compartilhar</strong> (quadrado com seta para cima).</li>
+            <li>Selecione <strong>"Adicionar à Tela de Início"</strong> e toque em <strong>Adicionar</strong>.</li>
+          </ol>
+        </div>
+
+        <div class="space-y-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+          <p class="font-bold text-slate-900 flex items-center space-x-1.5">
+            <i class="fa-brands fa-android text-sm text-emerald-600"></i>
+            <span>No Android / PC (Chrome ou Edge):</span>
+          </p>
+          <ol class="list-decimal list-inside space-y-1 text-slate-600">
+            <li>Toque no menu <strong>⋮</strong> do navegador (ou no ícone de instalar na barra de endereço).</li>
+            <li>Escolha <strong>"Instalar aplicativo"</strong> ou <strong>"Adicionar à tela inicial"</strong>.</li>
+          </ol>
+        </div>
+
+        <button onclick="closeInstallPwaModal()" class="btn-active w-full bg-slate-900 text-white font-bold py-3 rounded-2xl text-xs">
+          Entendi
         </button>
       </div>
     </div>

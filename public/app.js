@@ -7,6 +7,7 @@ let appSettings = {};
 let whatsappState = { status: 'disconnected', qr: null, user: null };
 let currentPreviewMode = 'activation'; // 'activation' | 'due'
 let activeRenewCharge = null;
+let deferredInstallPrompt = null;
 
 // Socket.io
 const socket = io();
@@ -41,7 +42,9 @@ document.addEventListener('DOMContentLoaded', () => {
   loadClients();
   loadSettings();
 
-  // PWA Service Worker Registration
+  // PWA Service Worker Registration & Install Button
+  initPwaInstall();
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').then((reg) => {
       console.log('📱 Service Worker PWA ativo:', reg.scope);
@@ -1044,4 +1047,71 @@ function insertVariableRenewal(variable) {
   const text = textarea.value;
   textarea.value = text.substring(0, start) + variable + text.substring(end);
   textarea.focus();
+}
+
+// ================= PWA INSTALL HANDLERS =================
+
+function isPwaInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function updateInstallButtonVisibility() {
+  const btn = document.getElementById('btnInstallPwa');
+  if (!btn) return;
+  if (isPwaInstalled()) {
+    btn.classList.add('hidden');
+  } else {
+    btn.classList.remove('hidden');
+  }
+}
+
+function initPwaInstall() {
+  updateInstallButtonVisibility();
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updateInstallButtonVisibility();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    updateInstallButtonVisibility();
+    closeInstallPwaModal();
+    showToast('Aplicativo instalado com sucesso!');
+  });
+}
+
+async function installPwa() {
+  if (deferredInstallPrompt) {
+    try {
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        deferredInstallPrompt = null;
+        updateInstallButtonVisibility();
+      }
+      return;
+    } catch (err) {
+      console.error('Erro ao acionar instalação PWA:', err);
+    }
+  }
+
+  const hintBox = document.getElementById('installPwaHintBox');
+  if (hintBox) {
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (isIos) {
+      hintBox.innerText = 'No iPhone, toque no botão Compartilhar do Safari (quadrado com seta para cima) e escolha "Adicionar à Tela de Início".';
+    } else if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      hintBox.innerText = 'Para instalação automática em 1 clique, acesse pelo endereço HTTPS (ShardWeb) ou siga os passos do menu do navegador abaixo.';
+    } else {
+      hintBox.innerText = 'Adicione este painel na tela inicial do seu celular ou computador para abrir em tela cheia como um aplicativo.';
+    }
+  }
+
+  document.getElementById('modalInstallPwa')?.classList.remove('hidden');
+}
+
+function closeInstallPwaModal() {
+  document.getElementById('modalInstallPwa')?.classList.add('hidden');
 }

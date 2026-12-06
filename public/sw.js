@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bot-cobranca-pwa-v1';
+const CACHE_NAME = 'bot-cobranca-pwa-v2';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
