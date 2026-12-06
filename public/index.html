@@ -72,35 +72,34 @@
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 h-full flex flex-col overflow-x-hidden antialiased">
+<body class="bg-slate-100 text-slate-800 min-h-screen overflow-x-hidden antialiased">
 
   <!-- ================= TOP APP BAR (iOS Navigation Bar) ================= -->
   <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 safe-top">
-    <div class="px-4 py-3 flex items-center justify-between max-w-5xl mx-auto">
-      <div class="flex items-center space-x-2.5">
-        <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-sm shadow-emerald-200">
+    <div class="px-4 py-3 flex items-center justify-between gap-2 max-w-5xl mx-auto">
+      <div class="flex items-center space-x-2.5 min-w-0 flex-1">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-sm shadow-emerald-200 shrink-0">
           <i class="fa-solid fa-receipt text-sm"></i>
         </div>
-        <div>
-          <h1 class="text-base font-extrabold text-slate-900 leading-tight">Cobranças & Planos</h1>
-          <p id="topSubTitle" class="text-[11px] text-slate-500 font-medium">Automação WhatsApp</p>
+        <div class="min-w-0">
+          <h1 class="text-base font-extrabold text-slate-900 leading-tight truncate">Cobranças & Planos</h1>
+          <p id="topSubTitle" class="text-[11px] text-slate-500 font-medium truncate">Automação WhatsApp</p>
         </div>
       </div>
 
-      <!-- STATUS WHATSAPP PILL, INSTALAR APP & NOVO PLANO -->
-      <div class="flex items-center space-x-1.5">
-        <button onclick="installPwa()" id="btnInstallPwa" class="hidden btn-active flex items-center space-x-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700" title="Instalar Aplicativo">
+      <!-- STATUS WHATSAPP PILL, INSTALAR APP (DESKTOP) & NOVO PLANO -->
+      <div class="flex items-center space-x-2 shrink-0">
+        <button onclick="installPwa()" id="btnInstallPwa" class="hidden btn-active items-center space-x-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700 shrink-0 whitespace-nowrap" title="Instalar Aplicativo">
           <i class="fa-solid fa-download text-[10px]"></i>
-          <span class="hidden sm:inline">Instalar</span>
-          <span>App</span>
+          <span>Instalar App</span>
         </button>
 
-        <button onclick="switchTab('whatsapp')" id="waStatusPill" class="btn-active flex items-center space-x-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border border-slate-200 bg-slate-50 text-slate-700">
+        <button onclick="switchTab('whatsapp')" id="waStatusPill" class="btn-active flex items-center space-x-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border border-slate-200 bg-slate-50 text-slate-700 shrink-0 whitespace-nowrap">
           <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
           <span id="waStatusText">WhatsApp</span>
         </button>
 
-        <button onclick="openNewChargeModal()" class="btn-active w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-200">
+        <button onclick="openNewChargeModal()" aria-label="Novo Plano" class="btn-active w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-200 shrink-0">
           <i class="fa-solid fa-plus text-sm"></i>
         </button>
       </div>
@@ -108,10 +107,26 @@
   </header>
 
   <!-- ================= MAIN SCROLLABLE CONTENT ================= -->
-  <main class="flex-1 overflow-y-auto px-4 py-4 max-w-5xl mx-auto w-full content-safe-bottom space-y-4">
+  <main class="px-4 py-4 max-w-5xl mx-auto w-full content-safe-bottom space-y-4">
 
     <!-- ================= TAB: DASHBOARD (INÍCIO) ================= -->
     <div id="tabContent-dashboard" class="space-y-4">
+
+      <!-- BANNER INSTALAR APP (VISÍVEL NO NAVEGADOR QUANDO AINDA NÃO INSTALADO) -->
+      <div id="pwaInstallBanner" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center space-x-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-mobile-screen-button text-sm"></i>
+          </div>
+          <div class="min-w-0">
+            <h4 class="font-bold text-xs text-emerald-950">Instalar como Aplicativo</h4>
+            <p class="text-[11px] text-emerald-800 leading-tight">Acesse em tela cheia direto da tela inicial.</p>
+          </div>
+        </div>
+        <button onclick="installPwa()" class="btn-active px-3 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl shrink-0 whitespace-nowrap shadow-sm">
+          Instalar
+        </button>
+      </div>
       
       <!-- ALERTA WHATSAPP DESCONECTADO (SE HOUVER) -->
       <div id="dashboardWaAlert" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
@@ -429,7 +444,7 @@
 
   <!-- ================= MODAL BOTTOM SHEET: NOVO PLANO ================= -->
   <div id="modalNewCharge" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
-    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+    <div class="bg-white rounded-t-3xl max-h-[90dvh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
       <div class="sheet-handle"></div>
       
       <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
@@ -525,7 +540,7 @@
 
   <!-- ================= MODAL BOTTOM SHEET: RENOVAÇÃO ================= -->
   <div id="modalRenewCharge" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
-    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+    <div class="bg-white rounded-t-3xl max-h-[90dvh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
       <div class="sheet-handle"></div>
 
       <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
@@ -593,7 +608,7 @@
 
   <!-- ================= MODAL BOTTOM SHEET: NOVO CLIENTE ================= -->
   <div id="modalNewClient" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
-    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+    <div class="bg-white rounded-t-3xl max-h-[90dvh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
       <div class="sheet-handle"></div>
 
       <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
@@ -628,7 +643,7 @@
 
   <!-- ================= MODAL BOTTOM SHEET: DETALHES DAS MENSAGENS ================= -->
   <div id="modalViewMessage" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
-    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+    <div class="bg-white rounded-t-3xl max-h-[90dvh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
       <div class="sheet-handle"></div>
 
       <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
@@ -671,7 +686,7 @@
 
   <!-- ================= MODAL BOTTOM SHEET: INSTALAR APP (PWA) ================= -->
   <div id="modalInstallPwa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex flex-col justify-end">
-    <div class="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
+    <div class="bg-white rounded-t-3xl max-h-[90dvh] flex flex-col shadow-2xl safe-bottom overflow-hidden sheet-modal">
       <div class="sheet-handle"></div>
 
       <div class="px-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">

@@ -185,7 +185,7 @@ function updateTopPill() {
   const alertBanner = document.getElementById('dashboardWaAlert');
 
   if (!pill) return;
-  pill.className = "btn-active flex items-center space-x-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition-all cursor-pointer";
+  pill.className = "btn-active flex items-center space-x-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition-all cursor-pointer shrink-0 whitespace-nowrap";
 
   if (whatsappState.status === 'connected') {
     pill.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
@@ -412,30 +412,30 @@ function createChargeCardHTML(c) {
       </div>
 
       <!-- Linha de Botões de Ação para Celular -->
-      <div class="pt-2 border-t border-slate-100 flex items-center gap-2">
+      <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
         <!-- BOTÃO RENOVAR (DESTAQUE) -->
-        <button onclick="openRenewModal('${c.id}')" class="btn-active flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow-sm shadow-emerald-200">
+        <button onclick="openRenewModal('${c.id}')" class="btn-active flex-1 min-w-[110px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow-sm shadow-emerald-200">
           <i class="fa-solid fa-arrows-rotate text-xs"></i>
           <span>Renovar</span>
         </button>
 
         <!-- DISPARAR COBRANÇA AGORA -->
-        <button onclick="sendChargeNow('${c.id}')" title="Disparar Cobrança Agora" class="btn-active p-2.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 font-bold text-xs flex items-center justify-center">
+        <button onclick="sendChargeNow('${c.id}')" title="Disparar Cobrança Agora" class="btn-active w-10 h-10 shrink-0 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 font-bold text-xs flex items-center justify-center">
           <i class="fa-solid fa-paper-plane text-xs"></i>
         </button>
 
         <!-- REENVIAR ATIVAÇÃO -->
-        <button onclick="sendActivationNow('${c.id}')" title="Reenviar Aviso de Ativação" class="btn-active p-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-xs flex items-center justify-center">
+        <button onclick="sendActivationNow('${c.id}')" title="Reenviar Aviso de Ativação" class="btn-active w-10 h-10 shrink-0 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-xs flex items-center justify-center">
           <i class="fa-solid fa-rocket text-xs"></i>
         </button>
 
         <!-- VER MENSAGENS -->
-        <button onclick="viewChargeMessage('${c.id}')" title="Ver Mensagens" class="btn-active p-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center">
+        <button onclick="viewChargeMessage('${c.id}')" title="Ver Mensagens" class="btn-active w-10 h-10 shrink-0 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center">
           <i class="fa-solid fa-eye text-xs"></i>
         </button>
 
         <!-- EXCLUIR -->
-        <button onclick="deleteCharge('${c.id}')" title="Excluir" class="btn-active p-2.5 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs flex items-center justify-center">
+        <button onclick="deleteCharge('${c.id}')" title="Excluir" class="btn-active w-10 h-10 shrink-0 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs flex items-center justify-center">
           <i class="fa-solid fa-trash text-xs"></i>
         </button>
       </div>
@@ -1057,11 +1057,24 @@ function isPwaInstalled() {
 
 function updateInstallButtonVisibility() {
   const btn = document.getElementById('btnInstallPwa');
-  if (!btn) return;
-  if (isPwaInstalled()) {
-    btn.classList.add('hidden');
-  } else {
-    btn.classList.remove('hidden');
+  const banner = document.getElementById('pwaInstallBanner');
+  const installed = isPwaInstalled();
+
+  if (btn) {
+    if (installed) {
+      btn.classList.add('hidden');
+      btn.classList.remove('sm:flex');
+    } else {
+      btn.classList.add('hidden', 'sm:flex');
+    }
+  }
+
+  if (banner) {
+    if (installed) {
+      banner.classList.add('hidden');
+    } else {
+      banner.classList.remove('hidden');
+    }
   }
 }
 
