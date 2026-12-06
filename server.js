@@ -170,6 +170,7 @@ app.post('/api/clients', async (req, res) => {
 
   data.clients.unshift(newClient);
   db.save(data);
+  io.emit('data_changed');
 
   res.status(201).json(newClient);
 });
@@ -190,6 +191,7 @@ app.put('/api/clients/:id', (req, res) => {
   if (notes !== undefined) client.notes = notes.trim();
 
   db.save(data);
+  io.emit('data_changed');
   res.json(client);
 });
 
@@ -198,6 +200,7 @@ app.delete('/api/clients/:id', (req, res) => {
   const data = db.get();
   data.clients = data.clients.filter(c => c.id !== id);
   db.save(data);
+  io.emit('data_changed');
   res.json({ success: true });
 });
 
@@ -328,6 +331,7 @@ app.post('/api/charges', async (req, res) => {
 
   data.charges.unshift(newCharge);
   db.save(data);
+  io.emit('data_changed');
 
   scheduler.checkAndSend();
 
@@ -465,6 +469,7 @@ app.post('/api/charges/:id/send-activation', async (req, res) => {
     charge.activationSentAt = new Date().toISOString();
     charge.activationError = null;
     db.save(data);
+    io.emit('data_changed');
 
     res.json({ success: true, message: 'Aviso de ativação enviado com sucesso!' });
   } catch (err) {
@@ -516,6 +521,7 @@ app.put('/api/charges/:id', (req, res) => {
   if (status) charge.status = status;
 
   db.save(data);
+  io.emit('data_changed');
   res.json(charge);
 });
 
@@ -524,6 +530,7 @@ app.delete('/api/charges/:id', (req, res) => {
   const data = db.get();
   data.charges = data.charges.filter(c => c.id !== id);
   db.save(data);
+  io.emit('data_changed');
   res.json({ success: true });
 });
 

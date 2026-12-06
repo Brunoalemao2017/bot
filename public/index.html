@@ -47,7 +47,7 @@
       padding-bottom: max(16px, env(safe-area-inset-bottom));
     }
     .content-safe-bottom {
-      padding-bottom: calc(85px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important;
     }
     .wa-bubble {
       background-color: #d9fdd3;
@@ -87,8 +87,8 @@
         </div>
       </div>
 
-      <!-- STATUS WHATSAPP PILL, INSTALAR APP (DESKTOP) & NOVO PLANO -->
-      <div class="flex items-center space-x-2 shrink-0">
+      <!-- STATUS WHATSAPP PILL, ATUALIZAR, INSTALAR APP (DESKTOP) & NOVO PLANO -->
+      <div class="flex items-center space-x-1.5 shrink-0">
         <button onclick="installPwa()" id="btnInstallPwa" class="hidden btn-active items-center space-x-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700 shrink-0 whitespace-nowrap" title="Instalar Aplicativo">
           <i class="fa-solid fa-download text-[10px]"></i>
           <span>Instalar App</span>
@@ -99,6 +99,10 @@
           <span id="waStatusText">WhatsApp</span>
         </button>
 
+        <button onclick="refreshAllData(true)" id="btnRefreshApp" aria-label="Atualizar dados" title="Atualizar" class="btn-active w-9 h-9 rounded-full bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center shrink-0">
+          <i id="refreshAppIcon" class="fa-solid fa-rotate-right text-xs"></i>
+        </button>
+
         <button onclick="openNewChargeModal()" aria-label="Novo Plano" class="btn-active w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-200 shrink-0">
           <i class="fa-solid fa-plus text-sm"></i>
         </button>
@@ -107,7 +111,7 @@
   </header>
 
   <!-- ================= MAIN SCROLLABLE CONTENT ================= -->
-  <main class="px-4 py-4 max-w-5xl mx-auto w-full content-safe-bottom space-y-4">
+  <main class="px-4 pt-4 max-w-5xl mx-auto w-full content-safe-bottom space-y-4">
 
     <!-- ================= TAB: DASHBOARD (INÍCIO) ================= -->
     <div id="tabContent-dashboard" class="space-y-4">

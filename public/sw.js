@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bot-cobranca-pwa-v3';
+const CACHE_NAME = 'bot-cobranca-pwa-v4';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -29,6 +29,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
   // Não intercepta chamadas de API ou Socket.io
@@ -36,9 +37,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Para navegação e recursos estáticos: network first com fallback de cache
+  // Para arquivos da própria aplicação: sempre busca versão mais nova na rede (sem HTTP cache obsoleto)
+  const fetchReq = url.origin === self.location.origin
+    ? new Request(event.request, { cache: 'no-cache' })
+    : event.request;
+
   event.respondWith(
-    fetch(event.request)
+    fetch(fetchReq)
       .then((response) => {
         if (response && response.status === 200) {
           const responseToCache = response.clone();

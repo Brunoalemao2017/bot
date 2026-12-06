@@ -8,12 +8,20 @@ let whatsappState = { status: 'disconnected', qr: null, user: null };
 let currentPreviewMode = 'activation'; // 'activation' | 'due'
 let activeRenewCharge = null;
 let deferredInstallPrompt = null;
+let swRegistration = null;
+let lastRefreshAt = 0;
+let isRefreshing = false;
 
 // Socket.io
 const socket = io();
 
 socket.on('connect', () => {
   console.log('⚡ Conectado ao servidor Socket.io');
+  refreshAllData(false);
+});
+
+socket.on('data_changed', () => {
+  refreshAllData(false);
 });
 
 socket.on('whatsapp_status', (data) => {
@@ -37,16 +45,32 @@ socket.on('charge_updated', (updatedCharge) => {
 
 // Init
 document.addEventListener('DOMContentLoaded', () => {
-  loadStatus();
-  loadCharges();
-  loadClients();
-  loadSettings();
+  refreshAllData(false);
+
+  // Atualiza automaticamente ao voltar para o PWA no iPhone/Android (sem precisar fechar e abrir)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      if (swRegistration) swRegistration.update().catch(() => {});
+      refreshAllData(false);
+    }
+  });
+  window.addEventListener('pageshow', () => refreshAllData(false));
+  window.addEventListener('focus', () => refreshAllData(false));
 
   // PWA Service Worker Registration & Install Button
   initPwaInstall();
 
   if ('serviceWorker' in navigator) {
+    let refreshingSw = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshingSw) return;
+      refreshingSw = true;
+      window.location.reload();
+    });
+
     navigator.serviceWorker.register('/sw.js').then((reg) => {
+      swRegistration = reg;
+      reg.update().catch(() => {});
       console.log('📱 Service Worker PWA ativo:', reg.scope);
     }).catch((err) => {
       console.log('Falha ao registrar Service Worker:', err);
@@ -122,9 +146,35 @@ function switchTab(tabId) {
 }
 
 // Data Fetching
+async function refreshAllData(manual = false) {
+  const now = Date.now();
+  if (!manual && (isRefreshing || now - lastRefreshAt < 1200)) return;
+  isRefreshing = true;
+  lastRefreshAt = now;
+
+  const icon = document.getElementById('refreshAppIcon');
+  if (icon && manual) icon.classList.add('fa-spin');
+
+  try {
+    const tasks = [
+      loadStatus(),
+      loadCharges(),
+      loadClients()
+    ];
+    if (manual || currentTab !== 'settings') {
+      tasks.push(loadSettings());
+    }
+    await Promise.all(tasks);
+    if (manual) showToast('Dados atualizados!');
+  } finally {
+    isRefreshing = false;
+    if (icon) icon.classList.remove('fa-spin');
+  }
+}
+
 async function loadStatus() {
   try {
-    const res = await fetch('/api/status');
+    const res = await fetch('/api/status', { cache: 'no-store' });
     const data = await res.json();
     whatsappState = data.whatsapp;
     updateWhatsAppUI();
@@ -137,7 +187,7 @@ async function loadStatus() {
 
 async function loadCharges() {
   try {
-    const res = await fetch('/api/charges');
+    const res = await fetch('/api/charges', { cache: 'no-store' });
     allCharges = await res.json();
     renderChargesTable();
     renderDashboardCharges();
@@ -149,7 +199,7 @@ async function loadCharges() {
 
 async function loadClients() {
   try {
-    const res = await fetch('/api/clients');
+    const res = await fetch('/api/clients', { cache: 'no-store' });
     allClients = await res.json();
     renderClientsTable();
     populateClientSelect();
@@ -161,7 +211,7 @@ async function loadClients() {
 
 async function loadSettings() {
   try {
-    const res = await fetch('/api/settings');
+    const res = await fetch('/api/settings', { cache: 'no-store' });
     appSettings = await res.json();
     
     document.getElementById('settingCompanyName').value = appSettings.companyName || '';
@@ -564,8 +614,10 @@ function renderClientsTable() {
 function populateClientSelect() {
   const select = document.getElementById('chargeClientSelect');
   if (!select) return;
+  const previousValue = select.value;
   select.innerHTML = '<option value="">-- Ou cadastre um novo cliente abaixo --</option>' + 
     allClients.map(c => `<option value="${c.id}">${c.name} (${formatPhone(c.phone)})</option>`).join('');
+  if (previousValue) select.value = previousValue;
 }
 
 function onSelectExistingClient(clientId) {
